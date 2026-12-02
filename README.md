@@ -13,7 +13,7 @@ logged to a consensus-timestamped topic, and a dashboard to run it live.
 
 Walkthrough of the interface, recorded on a snapshot of the real testnet state (27 Nov 2026):
 
-https://github.com/user-attachments/assets/e328a438-67b9-4926-955f-9371a4cb2b34
+https://github.com/user-attachments/assets/8d044442-5a73-40d0-80dd-fa2393e3c168
 
 ## The problem
 
