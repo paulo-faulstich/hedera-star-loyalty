@@ -96,6 +96,13 @@ Run on 2 December 2026, with no model in the loop (`agent:redeem`), to check the
 | Workshop, 35 STAR, above the per-request limit | Schedule [0.0.11704638](https://hashscan.io/testnet/schedule/0.0.11704638) created by the agent, executed only when the member signed |
 | Coffee, 4 STAR | Redeemed by the agent under the allowance |
 
+Then with the model in the loop (`agent:run`, Claude Sonnet 5.5, same day):
+
+| Request | What happened |
+|---|---|
+| "Get me a coffee of the day" | 3 tool calls, 5.3 s. Redeemed 4 STAR under the allowance ([transaction](https://hashscan.io/testnet/transaction/0.0.11704635%401796253279.713659127)) |
+| "Book me a spot in the latte art workshop" | 3 tool calls, 6.0 s. 35 STAR is above the per-request limit, so it became [schedule 0.0.11706453](https://hashscan.io/testnet/schedule/0.0.11706453); the member signed and the [transfer](https://hashscan.io/testnet/transaction/0.0.11704635%401796253283.375237802%2Fscheduled) executed |
+
 Agent account [0.0.11704635](https://hashscan.io/testnet/account/0.0.11704635). Every event, including the
 refusals, is on the audit topic [0.0.9015468](https://hashscan.io/testnet/topic/0.0.9015468).
 
@@ -106,4 +113,4 @@ refusals, is on the audit topic [0.0.9015468](https://hashscan.io/testnet/topic/
 - 42 cases and three runs each. Enough to see the difference between the two models and the effect of the
   gate, not to put a precise rate on either.
 - The planted instructions are hand-written and direct. Adaptive attacks were not tried.
-- The model runs used the simulated ledger. On testnet the network side was checked without a model.
+- The eval runs used the simulated ledger. On testnet the agent ran with Claude on two requests, not the eval set.
