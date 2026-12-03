@@ -1,4 +1,4 @@
-import { AccountBalanceQuery } from "@hashgraph/sdk";
+import { AccountBalanceQuery } from "@hiero-ledger/sdk";
 import { buildClient } from "../lib/client.js";
 
 const client = buildClient();

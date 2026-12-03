@@ -3,7 +3,7 @@ import {
   TransferTransaction,
   TopicMessageSubmitTransaction,
   AccountBalanceQuery,
-} from "@hashgraph/sdk";
+} from "@hiero-ledger/sdk";
 import { buildClient, loadKey } from "./lib/client.js";
 import { hashscan } from "./lib/hashscan.js";
 

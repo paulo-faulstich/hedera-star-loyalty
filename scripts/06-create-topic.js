@@ -1,4 +1,4 @@
-import { TopicCreateTransaction } from "@hashgraph/sdk";
+import { TopicCreateTransaction } from "@hiero-ledger/sdk";
 import { buildClient, operatorKey } from "../lib/client.js";
 import { appendEnv } from "../lib/env.js";
 import { hashscan } from "../lib/hashscan.js";

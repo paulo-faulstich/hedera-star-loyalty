@@ -1,4 +1,4 @@
-import { TopicMessageSubmitTransaction } from "@hashgraph/sdk";
+import { TopicMessageSubmitTransaction } from "@hiero-ledger/sdk";
 import { buildClient } from "../lib/client.js";
 import { hashscan } from "../lib/hashscan.js";
 

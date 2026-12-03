@@ -82,6 +82,7 @@ an outside-in thesis on where a tokenization product area should focus, scored a
 ## Prerequisites
 
 - Node.js 18+ (the scripts use ES modules and top-level `await`)
+- [`@hiero-ledger/sdk`](https://www.npmjs.com/package/@hiero-ledger/sdk), the Hedera JavaScript SDK now published under the Hiero name (installed by `npm install`)
 - A funded Hedera **testnet** account from [portal.hedera.com](https://portal.hedera.com) (1000 free test HBAR)
 
 ## Setup

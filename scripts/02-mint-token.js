@@ -2,7 +2,7 @@ import {
   TokenCreateTransaction,
   TokenType,
   TokenSupplyType,
-} from "@hashgraph/sdk";
+} from "@hiero-ledger/sdk";
 import { buildClient, operatorKey, loadKey } from "../lib/client.js";
 import { appendEnv } from "../lib/env.js";
 import { hashscan } from "../lib/hashscan.js";

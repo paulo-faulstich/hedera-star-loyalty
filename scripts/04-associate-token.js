@@ -1,4 +1,4 @@
-import { TokenAssociateTransaction } from "@hashgraph/sdk";
+import { TokenAssociateTransaction } from "@hiero-ledger/sdk";
 import { buildClient, operatorKey, loadKey } from "../lib/client.js";
 import { hashscan } from "../lib/hashscan.js";
 

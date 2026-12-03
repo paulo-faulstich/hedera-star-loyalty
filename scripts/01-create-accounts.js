@@ -1,4 +1,4 @@
-import { PrivateKey, AccountCreateTransaction, Hbar } from "@hashgraph/sdk";
+import { PrivateKey, AccountCreateTransaction, Hbar } from "@hiero-ledger/sdk";
 import { buildClient } from "../lib/client.js";
 import { appendEnv } from "../lib/env.js";
 import { hashscan } from "../lib/hashscan.js";

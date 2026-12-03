@@ -1,4 +1,4 @@
-import { TransferTransaction } from "@hashgraph/sdk";
+import { TransferTransaction } from "@hiero-ledger/sdk";
 import { buildClient, loadKey } from "../lib/client.js";
 import { appendEnv } from "../lib/env.js";
 import { hashscan } from "../lib/hashscan.js";
