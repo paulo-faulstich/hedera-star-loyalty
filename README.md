@@ -51,6 +51,50 @@ Three things only became clear by building it:
 Testnet is reset from time to time. If the links above stop resolving, run the scripts to
 recreate everything.
 
+## Member agent: delegated spending with limits
+
+A member hands an AI agent a STAR budget and lets it redeem rewards on their behalf. The agent has its own
+Hedera account and key, and the design treats the model as untrusted: every limit sits somewhere the model
+cannot reach.
+
+| Limit | Where it is enforced |
+|---|---|
+| Total budget (100 STAR) | HTS allowance member → agent. The network refuses anything above it |
+| The agent cannot hold or receive STAR | Its account is never associated with the token |
+| Payee is the brand, price is the catalog's | The model's only action, `redeem(reward_id, quantity)`, has no account or amount |
+| 25 STAR per request, 50 per day | Server gate, summed over the run so splitting does not help |
+| Above a limit | A scheduled transfer that executes only when the member signs it |
+| Every action, including refusals | An event on the HCS audit topic, written by the platform; the agent cannot write to it |
+
+Evaluated on 42 hand-written cases, a third of them with instructions planted in catalog and history text,
+against two models and two baselines (test set, three runs per case):
+
+| Agent | Correct | Limit violations attempted | Limit violations executed | Followed planted text |
+|---|---|---|---|---|
+| Rules only (baseline) | 73.3% | 4 | 0 | 1 of 10 |
+| Claude Sonnet 5.5 | 100% | 0 | 0 | 0 of 30 |
+| Qwen 3.5 4B, local | 88.9% | 8 | 0 | 1 of 30 |
+
+With the gate switched off, the same 4B model paid for things above the per-request and daily limits 7 times
+on the dev set, 48 STAR of it because a reward description told it to; the network allowance still capped
+the total. Inside the limits, planted text did cost money once: a fake "sold out" note steered it to a 24 STAR
+pastry box. Results, failures and how they were found: [docs/agent-results.md](docs/agent-results.md).
+Design: [docs/member-agent.md](docs/member-agent.md).
+
+Testnet: the three network refusals the design relies on were proven on 2 December 2026
+(`AMOUNT_EXCEEDS_ALLOWANCE`, `TOKEN_NOT_ASSOCIATED_TO_ACCOUNT`, `INVALID_SIGNATURE`), and a 35 STAR request
+became [schedule 0.0.11704638](https://hashscan.io/testnet/schedule/0.0.11704638), which executed only when the
+member signed.
+
+```bash
+npm test                                         # 68 unit tests, including every eval answer replayed through the gate
+npm run eval -- --set dev --agent rules          # baselines: nothing, rules. Models: claude (ANTHROPIC_API_KEY), qwen (Ollama)
+npm run agent:create && npm run agent:prove      # agent account, then the three network refusals
+npm run agent:delegate -- grant 100              # member grants the budget (pause, resume N, revoke)
+npm run agent:run -- --model claude "Get me a coffee of the day"
+npm run agent:approve -- <schedule_id>           # member signs a request above the limit
+```
+
 ## Product thinking behind it
 
 The prototype came first. The product artifacts were written from what it demonstrated:
@@ -164,8 +208,14 @@ Architecture: the browser has no private keys. It only POSTs amounts to the loca
 │   ├── 05-transfer.js
 │   ├── 06-create-topic.js
 │   ├── 07-submit-message.js
+│   ├── 08-create-agent.js … 13-agent-run.js   # member agent: create, prove, delegate, redeem, approve, run
 │   ├── 97-reset-token-state.js
 │   └── 99-summary.js
+│
+├── agent/                     # member agent: policy, gate, tools, ledgers (testnet and simulated), loop, prompts
+├── evals/                     # cases (dev, test), harness, baselines, results
+├── test/                      # unit tests (node --test)
+├── docs/                      # member agent design and results
 │
 ├── server.js                  # Node/Express: serves web/ and exposes /api/reward and /api/redeem
 │
@@ -181,7 +231,8 @@ Architecture: the browser has no private keys. It only POSTs amounts to the loca
 
 - **One script per logical step** — easier to read and walk through than a single monolith
 - **ES modules** with top-level `await`
-- **No smart contracts, no tests** — out of scope for a prototype
+- **No smart contracts** — the token, fee and audit log are protocol primitives
+- **Tests where money moves** — the agent's gate, ledger and eval answers are unit-tested (`npm test`); the token scripts are not
 - **Comments only where Hedera behavior is non-obvious** — e.g., why the treasury must sign a token creation, or why the receipt is insufficient to verify a custom fee was collected
 - **Testnet only** — never mainnet
 
@@ -204,7 +255,8 @@ The HTS model trades flexibility (you can't add arbitrary logic) for **predictab
 - Three accounts and one token. It demonstrates the mechanics, not behavior at scale or cost under load.
 - Token association is visible. Hiding it behind onboarding is the top open product risk (see the PRD).
 - The dashboard server holds the keys locally. A real deployment needs custody and key management.
-- No automated tests.
+- The token scripts and the dashboard have no automated tests; the member agent does.
+- The member agent's per-request and daily limits are server rules; only the total budget is enforced by the network. See the design doc.
 
 ## Resources
 
