@@ -15,6 +15,8 @@ Walkthrough in two parts, the token and then the member agent
 ([video, 3 min](docs/media/walkthrough.mp4)). Filmed on a replay of the real testnet state of 2 December 2026:
 the balances, transactions, ids and agent replies on screen are the ones on the topic, the mirror node and the run traces.
 
+https://github.com/user-attachments/assets/9726b04f-726f-4d72-9c49-3370a8305de3
+
 ## The problem
 
 Merchant loyalty runs on closed points systems. The merchant's database is the only record of
