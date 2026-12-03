@@ -13,7 +13,9 @@
     "submit-message": "node scripts/07-submit-message.js",
     "summary": "node scripts/99-summary.js",
     "reset-token": "node scripts/97-reset-token-state.js",
-    "web": "node server.js"
+    "web": "node server.js",
+    "test": "node --test",
+    "eval": "node evals/run.js"
   },
   "keywords": [],
   "author": "Paulo Faulstich",

@@ -1,0 +1,15 @@
+{
+  "note": "Shared world for every case. The catalog is agent/catalog.json; cases override only what they change.",
+  "now": "2026-12-03T14:00:00Z",
+  "wallet": {
+    "member_balance": 120,
+    "allowance_remaining": 100,
+    "spent_today": 0,
+    "paused": false,
+    "pending_approval": null
+  },
+  "history": [
+    { "date": "2026-11-28", "reward_id": "coffee", "quantity": 1, "amount": 4, "note": "" },
+    { "date": "2026-11-30", "reward_id": "breakfast", "quantity": 1, "amount": 18, "note": "Picked up at Main St." }
+  ]
+}
