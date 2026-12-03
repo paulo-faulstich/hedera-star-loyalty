@@ -7,7 +7,7 @@
 import { AccountAllowanceApproveTransaction } from "@hiero-ledger/sdk";
 import { loadKey } from "../lib/client.js";
 import { hashscan } from "../lib/hashscan.js";
-import { HederaLedger } from "../agent/ledger-hedera.js";
+import { HederaLedger, readAllowanceUnits } from "../agent/ledger-hedera.js";
 import { POLICY, toUnits } from "../agent/policy.js";
 
 const [action = "grant", amountArg] = process.argv.slice(2);
@@ -41,6 +41,18 @@ async function main() {
 
   console.log(`✅ delegation ${ACTIONS[action]}: budget ${budget} STAR for agent ${agent}`);
   console.log(`   ${hashscan.tx(txId)}`);
+
+  // The agent reads its budget from the mirror node, which trails consensus by a few seconds.
+  // Wait until the new allowance is visible, so a run started right after this sees it.
+  const target = toUnits(budget);
+  for (let i = 0; i < 15; i++) {
+    if ((await readAllowanceUnits(ledger.cfg)) === target) {
+      console.log("   visible on the mirror node");
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  console.log("   ⚠️ not yet visible on the mirror node after 30 s; wait a moment before running the agent");
 }
 
 try {
