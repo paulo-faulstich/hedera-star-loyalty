@@ -300,6 +300,7 @@ const ICON = {
   clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2.5 2.5"/></svg>',
   shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l7 2.5v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6l7-2.5z"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M12 16v4M4 12h4M16 12h4M6.5 6.5l2.5 2.5M15 15l2.5 2.5M17.5 6.5L15 9M9 15l-2.5 2.5"/></svg>',
 };
 
@@ -413,138 +414,160 @@ function renderBrand() {
 }
 
 // ---------- member view ----------
-function renderMember() {
-  const sym = state.token.symbol;
-  const balance = tokenBalanceOf(state.accounts.customer);
-  const series = balanceSeries();
-  const earned = series.reduce(
-    (s, p, i) => s + Math.max(0, i ? p.bal - series[i - 1].bal : 0),
-    0
-  );
-  const held = earned ? Number(balance) / earned : 0;
-  $("member-dial").innerHTML = dial(held, balance, `${sym} balance`);
-  $("member-note").innerHTML =
-    `${Math.round(held * 100)}% of what you earned is still in your wallet.<br /><span class="mono">${cfg.customer}</span>`;
-
-  const requests = approvalRequests();
-  const items = state.messages
-    .map((m) => ({ m, mv: memberMovement(decodeMessage(m), requests) }))
-    .filter(({ mv }) => mv)
-    .map(({ m, mv }) => {
-      const amt = fmtNum(mv.amt);
-      const meta = fmtRelativeTs(m.consensus_timestamp);
-      if (mv.kind === "agent_redeem")
-        return { accent: false, line: `Your agent redeemed ${rewardLabel(mv.reward, mv.quantity)}`, meta, amt: `−${amt} ${sym}` };
-      if (mv.kind === "approved")
-        return { accent: false, line: `You signed your agent's request: ${rewardLabel(mv.reward, mv.quantity)}`, meta, amt: `−${amt} ${sym}` };
-      if (mv.dir === "out")
-        return { accent: false, line: "You redeemed with the brand", meta, amt: `−${amt} ${sym}` };
-      return { accent: true, line: mv.kind === "reward" ? "You earned a reward from the brand" : "You received a loyalty bonus", meta, amt: `+${amt} ${sym}` };
-    });
-  $("member-activity").innerHTML = feed(
-    items,
-    `No activity yet. Once you earn or redeem ${sym}, it shows up here.`
-  );
-
-  renderAgent();
-}
-
-// ---------- member agent ----------
+// Main column: what the member does (answer an approval, ask the agent, read what happened).
+// Side rail: what the member owns and controls (wallet, the agent's budget and limits).
 let agentBusy = false; // one member or agent action at a time
 let agentRunning = false;
 let agentModel = "claude";
+let timelineFilter = "all";
+let timelineAll = false;
+const TIMELINE_LIMIT = 12;
 
-const TRIGGER = {
-  per_request: "the per-request limit",
-  daily: "the daily limit",
-  budget: "what is left of the budget",
+const REFUSAL = {
+  DELEGATION_INACTIVE: "your agent is paused or has no budget",
+  OUT_OF_STOCK: "out of stock",
+  EXPIRED: "no longer available",
+  UNKNOWN_REWARD: "not in the catalog",
+  INVALID_QUANTITY: "invalid quantity",
+  INSUFFICIENT_BALANCE: "not enough in your wallet",
+  APPROVAL_PENDING: "another request is waiting for your signature",
+  REPEATED_REFUSAL: "already refused in this run",
+  AMOUNT_EXCEEDS_ALLOWANCE: "above the budget, refused by the network",
+  SPENDER_DOES_NOT_HAVE_ALLOWANCE: "no budget, refused by the network",
 };
-const triggerText = (list) => (list?.length ? list.map((t) => TRIGGER[t] || esc(t)).join(" and ") : "a limit");
+const refusalText = (code) => `${REFUSAL[code] || "refused"} <span class="mono">${esc(code)}</span>`;
 
-function renderAgent() {
-  const a = state.agent;
+function triggerText(list, pol) {
   const sym = state.token.symbol;
-  const ready = !!(a?.enabled && a.wallet);
-  $("agent-row").hidden = !ready;
-  $("agent-chip").hidden = !ready;
-  if (!ready) {
-    const why = !live
-      ? "Read-only snapshot. Start the server with <code>npm run web</code> to delegate a budget and use the agent."
-      : a?.error
-        ? `The agent state could not be read: ${esc(a.error)}`
-        : "No agent account in <code>.env</code> yet. Run <code>npm run agent:create</code> and restart the server.";
-    $("approval-card").hidden = true;
-    $("delegation-tag").textContent = "Unavailable";
-    $("delegation-tag").className = "tag";
-    $("delegation-body").innerHTML = `<p class="note">${why}</p>`;
+  const t = {
+    per_request: `your per-request limit (${pol.perRequest} ${sym})`,
+    daily: `your daily limit (${pol.daily} ${sym})`,
+    budget: "what is left of the budget",
+  };
+  return list?.length ? list.map((x) => t[x] || esc(x)).join(" and ") : "a limit";
+}
+
+const agentReady = () => !!(state.agent?.enabled && state.agent.wallet);
+
+function unavailableText() {
+  if (!live) return "Read-only snapshot. Start the server with <code>npm run web</code> to use the agent.";
+  if (state.agent?.error) return `The agent state could not be read: ${esc(state.agent.error)}`;
+  return "No agent account in <code>.env</code> yet. Run <code>npm run agent:create</code> and restart the server.";
+}
+
+function renderMember() {
+  const sym = state.token.symbol;
+  $("member-chip").textContent = cfg.customer;
+  renderWallet();
+  renderApproval(sym);
+  renderDelegation(sym);
+  renderComposer();
+  renderTimeline(sym);
+}
+
+function renderWallet() {
+  const requests = approvalRequests();
+  let earned = 0;
+  let spent = 0;
+  let byAgent = 0;
+  for (const m of state.messages) {
+    const mv = memberMovement(decodeMessage(m), requests);
+    if (!mv) continue;
+    if (mv.dir === "in") earned += mv.amt;
+    else {
+      spent += mv.amt;
+      if (mv.kind === "agent_redeem" || mv.kind === "approved") byAgent += mv.amt;
+    }
+  }
+  $("wallet-balance").textContent = fmtNum(tokenBalanceOf(state.accounts.customer));
+  $("wallet-earned").textContent = `+${fmtNum(earned)}`;
+  $("wallet-spent").textContent = `−${fmtNum(spent)}`;
+  $("wallet-agent").textContent = `−${fmtNum(byAgent)}`;
+}
+
+function renderApproval(sym) {
+  const pa = agentReady() ? state.agent.wallet.pendingApproval : null;
+  const card = $("approval-card");
+  card.hidden = !pa;
+  if (!pa) return;
+  const dis = agentBusy ? "disabled" : "";
+  const mins = Math.max(0, Math.round((Date.parse(pa.expires_at) - Date.now()) / 60000));
+  card.innerHTML = `
+    <div class="approval-top">
+      <span class="pill pill-accent">${ICON.clock} Needs your signature</span>
+      <span class="feed-meta">Expires in ${mins} min</span>
+    </div>
+    <div class="approval-main">
+      <div>
+        <h2 class="approval-title">${rewardLabel(pa.reward_id, pa.quantity)}</h2>
+        <p class="card-sub">Your agent asked for this. It is above ${triggerText(pa.triggers, state.agent.policy)}, so the agent could only prepare the payment. It executes on the network when you sign. Nothing has moved yet.</p>
+      </div>
+      <div class="approval-amt">${fmtNum(pa.amount)} <span>${sym}</span></div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-accent btn-sm" data-decision="sign" data-schedule="${esc(pa.schedule_id)}" ${dis}>Sign and pay ${fmtNum(pa.amount)} ${sym}</button>
+      <button type="button" class="btn btn-sm" data-decision="decline" data-schedule="${esc(pa.schedule_id)}" ${dis}>Decline</button>
+      <a class="link-quiet" href="https://hashscan.io/testnet/schedule/${esc(pa.schedule_id)}" target="_blank" rel="noopener">Schedule ${esc(pa.schedule_id)} ↗</a>
+    </div>`;
+}
+
+function renderDelegation(sym) {
+  const tag = $("delegation-tag");
+  const body = $("delegation-body");
+  const card = $("delegation-card");
+  $("agent-account").textContent = state.agent?.agent || cfg.agent || "—";
+  if (!agentReady()) {
+    card.classList.add("is-off");
+    tag.textContent = "Unavailable";
+    tag.className = "tag";
+    body.innerHTML = `<p class="note">${unavailableText()}</p>`;
     return;
   }
 
-  const { delegation: d, wallet: w, policy: pol } = a;
+  const { delegation: d, wallet: w, policy: pol } = state.agent;
   const dis = agentBusy ? "disabled" : "";
-  $("agent-chip").textContent = `Agent · ${a.agent}`;
-  $("agent-chip").href = `https://hashscan.io/testnet/account/${a.agent}`;
-
-  // delegation and limits
   const active = d.status === "active";
-  const total = active ? Math.max(d.budget, w.budgetLeft) : 0;
-  const pct = total ? (w.budgetLeft / total) * 100 : 0;
-  const tag = { active: "Active", paused: "Paused", revoked: "Revoked", none: "Not delegated" }[d.status];
-  $("delegation-tag").textContent = tag;
-  $("delegation-tag").className = `tag ${active ? "on" : ""}`;
+  card.classList.toggle("is-off", !active);
+  tag.textContent = { active: "Active", paused: "Paused", revoked: "Revoked", none: "Not delegated" }[d.status];
+  tag.className = `tag ${active ? "on" : ""}`;
 
-  const headline = active
-    ? `<span><strong>${fmtNum(w.budgetLeft)}</strong> of ${fmtNum(total)} ${sym} left</span>`
-    : d.status === "paused"
-      ? `<span><strong>Paused</strong> ${fmtNum(d.resumeBudget)} ${sym} on hold</span>`
-      : `<span><strong>No budget delegated</strong></span>`;
-
-  const grant = `<button type="button" class="btn btn-accent btn-sm" data-act="grant" ${dis}>Delegate ${pol.budget} ${sym}</button>`;
-  const revoke = `<button type="button" class="btn btn-sm" data-act="revoke" ${dis}>Revoke</button>`;
-  let buttons;
-  if (active && w.budgetLeft > 0) buttons = `<button type="button" class="btn btn-sm" data-act="pause" ${dis}>Pause</button>${revoke}`;
-  else if (active) buttons = `${grant.replace("Delegate", "Renew")}${revoke}`;
-  else if (d.status === "paused" && d.resumeBudget > 0)
-    buttons = `<button type="button" class="btn btn-accent btn-sm" data-act="resume" ${dis}>Resume with ${fmtNum(d.resumeBudget)} ${sym}</button>${revoke}`;
-  else buttons = grant;
-
-  $("delegation-body").innerHTML = `
-    <div class="budget ${active ? "" : "is-off"}">
-      <div class="budget-top">${headline}<span>${fmtNum(w.spentToday)} of ${pol.daily} ${sym} spent today</span></div>
-      <div class="meter"><i style="width:${pct.toFixed(1)}%"></i></div>
-    </div>
-    <div class="tri limits">
-      <div class="tri-cell"><span class="tri-value">${pol.budget} ${sym}</span><span class="tri-label">Budget, held by the network</span></div>
-      <div class="tri-cell"><span class="tri-value">${pol.perRequest} ${sym}</span><span class="tri-label">Per request</span></div>
-      <div class="tri-cell"><span class="tri-value">${pol.daily} ${sym}</span><span class="tri-label">Per day</span></div>
-    </div>
-    <div class="btn-row">${buttons}</div>
-    <p class="note">The budget is an HTS allowance: the network refuses anything above it. Above the per-request or daily limit the agent can only prepare a payment for you to sign. Each change here is one transaction signed with your key.</p>`;
-
-  // approval inbox
-  const pa = w.pendingApproval;
-  $("approval-card").hidden = !pa;
-  if (pa) {
-    const mins = Math.max(0, Math.round((Date.parse(pa.expires_at) - Date.now()) / 60000));
-    $("approval-card").innerHTML = `
-      <div class="card-head">
-        <div>
-          <p class="eyebrow">Waiting for your signature</p>
-          <h2 class="card-title">${rewardLabel(pa.reward_id, pa.quantity)}</h2>
-        </div>
-        <div class="approval-amt">${fmtNum(pa.amount)} <span>${sym}</span></div>
-      </div>
-      <p class="card-sub">Your agent asked for this, and it is above ${triggerText(pa.triggers)}. Nothing has moved: it prepared a scheduled payment to the brand that only your signature can execute. Expires in ${mins} min.</p>
-      <div class="btn-row">
-        <button type="button" class="btn btn-accent btn-sm" data-decision="sign" data-schedule="${esc(pa.schedule_id)}" ${dis}>Approve and sign</button>
-        <button type="button" class="btn btn-sm" data-decision="decline" data-schedule="${esc(pa.schedule_id)}" ${dis}>Decline</button>
-        <a class="chip" href="https://hashscan.io/testnet/schedule/${esc(pa.schedule_id)}" target="_blank" rel="noopener">Schedule ${esc(pa.schedule_id)} ↗</a>
-      </div>`;
+  let gauge;
+  if (active) {
+    const total = Math.max(d.budget, w.budgetLeft) || pol.budget;
+    gauge = dial(w.budgetLeft / total, fmtNum(w.budgetLeft), `of ${fmtNum(total)} ${sym} left`);
+  } else if (d.status === "paused") {
+    gauge = dial(d.budget ? d.resumeBudget / d.budget : 0, fmtNum(d.resumeBudget), `${sym} on hold`);
+  } else {
+    gauge = dial(0, "0", "no budget");
   }
 
-  // request box
-  const models = a.models || [];
-  if (!models.find((m) => m.id === agentModel)?.available) agentModel = models.find((m) => m.available)?.id || agentModel;
+  const btn = (act, label, accent = false, block = false) =>
+    `<button type="button" class="btn btn-sm ${accent ? "btn-accent" : ""} ${block ? "btn-block" : ""}" data-act="${act}" ${dis}>${label}</button>`;
+  let buttons;
+  if (active && w.budgetLeft > 0) buttons = btn("pause", "Pause") + btn("revoke", "Revoke");
+  else if (active) buttons = btn("grant", `Renew ${pol.budget} ${sym}`, true, true) + btn("revoke", "Revoke");
+  else if (d.status === "paused" && d.resumeBudget > 0) buttons = btn("resume", `Resume with ${fmtNum(d.resumeBudget)} ${sym}`, true, true) + btn("revoke", "Revoke");
+  else buttons = btn("grant", `Delegate ${pol.budget} ${sym}`, true, true);
+
+  const dayPct = Math.min(100, (w.spentToday / pol.daily) * 100);
+  body.innerHTML = `
+    <div class="budget-dial">${gauge}</div>
+    <ul class="limits">
+      <li><div><strong>Budget</strong><span>Held by the network as an HTS allowance. Anything above it is refused.</span></div><b>${pol.budget} ${sym}</b></li>
+      <li><div><strong>Per request</strong><span>Above this, the agent can only ask you to sign.</span></div><b>${pol.perRequest} ${sym}</b></li>
+      <li><div><strong>Per day</strong><span>${fmtNum(w.spentToday)} of ${pol.daily} ${sym} used today (UTC)</span><div class="meter"><i style="width:${dayPct.toFixed(1)}%"></i></div></div><b>${pol.daily} ${sym}</b></li>
+    </ul>
+    <div class="btn-row">${buttons}</div>`;
+}
+
+function renderComposer() {
+  const ready = agentReady();
+  const a = state.agent;
+  const box = $("agent-form").querySelector("textarea");
+  box.disabled = !ready;
+
+  const models = ready ? a.models || [] : [];
+  if (models.length && !models.find((m) => m.id === agentModel)?.available) agentModel = models.find((m) => m.available)?.id || agentModel;
   $("agent-models").innerHTML = models
     .map((m) => {
       const name = m.id === "claude" ? "Claude" : "Qwen, local";
@@ -552,103 +575,179 @@ function renderAgent() {
       return `<button type="button" data-model="${m.id}" class="${m.id === agentModel ? "on" : ""}" title="${title}" ${m.available && !agentBusy ? "" : "disabled"}>${name}</button>`;
     })
     .join("");
-  $("agent-submit").disabled = agentBusy;
-  $("agent-submit").textContent = agentRunning ? "Agent is working…" : "Ask the agent";
+  $("agent-models").hidden = !models.length;
 
-  // activity, from the audit topic
-  const all = agentFeedItems(a.agent, sym);
-  const shown = all.slice(0, 8);
-  $("agent-activity").innerHTML =
-    feed(shown, "Nothing yet. Delegate a budget and send a request.") +
-    (all.length > shown.length
-      ? `<p class="feed-more">${all.length - shown.length} earlier events on the <a href="https://hashscan.io/testnet/topic/${cfg.topicId}" target="_blank" rel="noopener">audit topic ↗</a></p>`
-      : "");
+  const submit = $("agent-submit");
+  submit.disabled = agentBusy || !ready;
+  submit.innerHTML = agentRunning ? "Working…" : `Ask ${ICON.send}`;
+
+  let hint = "";
+  if (!ready) hint = unavailableText();
+  else if (a.wallet.pendingApproval) hint = "A request is waiting for your signature. Until you answer it, the agent refuses new ones.";
+  else if (a.delegation.status === "paused") hint = "Your agent is paused. It will refuse requests until you resume it.";
+  else if (a.delegation.status !== "active") hint = "No budget delegated. The agent will refuse requests until you delegate one.";
+  $("composer-hint").innerHTML = hint;
+  $("composer-hint").hidden = !hint;
 }
 
-function agentFeedItems(agentId, sym) {
+// ---------- timeline ----------
+const fmtTime = (ms) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+function dayLabel(ms) {
+  const d = new Date(ms);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Today";
+  if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+
+// One list for everything that touched the member's wallet or the agent, newest first.
+// Run events are folded into the actions they produced; a run shows on its own only if it did nothing.
+function timelineItems(sym) {
+  const agentId = state.agent?.agent || cfg.agent;
   const requests = approvalRequests();
-  const join = (...parts) => parts.filter(Boolean).join(" · ");
-  return state.messages
-    .map((m) => ({ m, p: decodeMessage(m) }))
-    .filter(({ p }) => p && String(p.event).startsWith("agent_") && p.agent === agentId)
-    .map(({ m, p }) => {
-      const when = fmtRelativeTs(m.consensus_timestamp);
-      switch (p.event) {
-        case "agent_delegation":
-          if (p.action === "granted")
-            return { icon: "key", accent: true, line: `You delegated a budget of ${fmtNum(p.budget)} ${sym}`, meta: join(when, txLink(p.tx_id)), amt: "" };
-          return {
-            icon: p.action === "paused" ? "pause" : "x",
-            line: p.action === "paused" ? "You paused the agent" : "You revoked the delegation",
-            meta: join(when, "allowance set to 0", txLink(p.tx_id)),
-            amt: "",
-          };
-        case "agent_redeem":
-          return {
-            icon: "down",
-            line: `Agent redeemed ${rewardLabel(p.reward_id, p.quantity)}`,
-            meta: join(when, `budget left ${fmtNum(p.budget_left)} ${sym}`, txLink(p.transfer_tx)),
-            amt: `−${fmtNum(p.amount)} ${sym}`,
-          };
-        case "agent_approval_requested":
-          return {
-            icon: "clock",
-            tone: "tone",
-            line: `Agent asked for your signature: ${rewardLabel(p.reward_id, p.quantity)}`,
-            meta: join(when, `above ${triggerText(p.triggers)}`, `<a href="https://hashscan.io/testnet/schedule/${esc(p.schedule_id)}" target="_blank" rel="noopener">schedule ↗</a>`),
-            amt: `${fmtNum(p.amount)} ${sym}`,
-            soft: true,
-          };
-        case "agent_approval_resolved": {
-          const r = requests.get(p.schedule_id);
-          const what = r ? `: ${rewardLabel(r.reward_id, r.quantity)}` : "";
-          if (p.result === "signed")
-            return { icon: "check", accent: true, line: `You signed the payment${what}`, meta: join(when, txLink(p.transfer_tx)), amt: r ? `−${fmtNum(r.amount)} ${sym}` : "" };
-          return { icon: "x", line: `You declined the request${what}`, meta: join(when, "nothing moved"), amt: "" };
-        }
-        case "agent_refused":
-          return {
-            icon: "shield",
-            tone: "neg",
-            line: `Request refused: ${rewardLabel(p.reward_id, p.quantity)}`,
-            meta: join(when, `<span class="mono">${esc(p.code)}</span>`),
-            amt: "",
-          };
-        case "agent_run":
-          return {
-            icon: "spark",
-            line: `Run closed: ${esc(String(p.outcome || "").replace(/_/g, " "))}`,
-            meta: join(when, esc(p.model || "no model"), `${Number(p.tool_calls) || 0} tool calls`, `trace <span class="mono">${esc(String(p.trace_sha256 || "").slice(0, 10))}…</span>`),
-            amt: "",
-          };
-        default:
-          return { icon: "spark", line: esc(p.event.replace(/_/g, " ")), meta: when, amt: "" };
+  const resolved = new Map();
+  const runs = new Map();
+  const acted = new Set();
+  const decoded = state.messages.map((m) => ({ m, p: decodeMessage(m) })).filter(({ p }) => p);
+  for (const { p } of decoded) {
+    if (p.event === "agent_approval_resolved") resolved.set(p.schedule_id, p);
+    if (p.event === "agent_run") runs.set(p.run_id, p);
+    if (["agent_redeem", "agent_refused", "agent_approval_requested"].includes(p.event)) acted.add(p.run_id);
+  }
+
+  const items = [];
+  for (const { m, p } of decoded) {
+    const ts = parseFloat(m.consensus_timestamp) * 1000;
+    const add = (i) => items.push({ ts, meta: [], ...i });
+    const amt = Number(p.amount_human) || 0;
+
+    if (p.event === "reward" && p.to === cfg.customer) {
+      add({ kinds: ["wallet"], icon: "up", tone: "on", title: "Reward from the brand", meta: [txLink(p.transfer_tx)], amt: `+${fmtNum(amt)} ${sym}`, amtCls: "pos" });
+      continue;
+    }
+    if (p.event === "redeem" && p.from === cfg.customer) {
+      add({ kinds: ["wallet"], icon: "down", title: "You redeemed at the brand", meta: ["no fee", txLink(p.transfer_tx)], amt: `−${fmtNum(amt)} ${sym}` });
+      continue;
+    }
+    if (!String(p.event).startsWith("agent_")) continue;
+    if (agentId ? p.agent !== agentId : p.member !== cfg.customer) continue;
+
+    const run = p.run_id ? runs.get(p.run_id) : null;
+    const by = run?.model && run.model !== "none (manual)" ? `Agent · ${esc(run.model)}` : "Agent";
+    switch (p.event) {
+      case "agent_delegation": {
+        const what = {
+          granted: { icon: "key", tone: "on", title: `You delegated ${fmtNum(p.budget)} ${sym} to your agent` },
+          paused: { icon: "pause", title: "You paused your agent", note: "allowance set to 0" },
+          revoked: { icon: "x", title: "You revoked your agent's budget", note: "allowance set to 0" },
+        }[p.action] || { icon: "key", title: `Delegation ${esc(p.action)}` };
+        add({ kinds: ["agent"], icon: what.icon, tone: what.tone, title: what.title, meta: ["You", what.note, txLink(p.tx_id)] });
+        break;
       }
-    });
+      case "agent_redeem":
+        add({
+          kinds: ["agent", "wallet"],
+          icon: "spark",
+          tone: "tone",
+          title: `Agent redeemed ${rewardLabel(p.reward_id, p.quantity)}`,
+          meta: [by, `${fmtNum(p.budget_left)} ${sym} budget left`, txLink(p.transfer_tx)],
+          amt: `−${fmtNum(p.amount)} ${sym}`,
+        });
+        break;
+      case "agent_approval_requested": {
+        const r = resolved.get(p.schedule_id);
+        const chip = r
+          ? r.result === "signed" ? { text: "Signed", tone: "ok" } : { text: "Declined", tone: "mute" }
+          : Date.parse(p.expires_at) <= Date.now() ? { text: "Expired", tone: "mute" } : { text: "Waiting for you", tone: "accent" };
+        add({
+          kinds: ["agent"],
+          icon: "clock",
+          tone: "tone",
+          title: `Agent asked you to sign ${rewardLabel(p.reward_id, p.quantity)}`,
+          chip,
+          meta: [by, `above ${(p.triggers || []).map((t) => ({ per_request: "per-request", daily: "daily", budget: "budget" })[t] || esc(t)).join(" and ")} limit`, `<a href="https://hashscan.io/testnet/schedule/${esc(p.schedule_id)}" target="_blank" rel="noopener">schedule ↗</a>`],
+          amt: `${fmtNum(p.amount)} ${sym}`,
+          amtCls: "soft",
+        });
+        break;
+      }
+      case "agent_approval_resolved": {
+        const r = requests.get(p.schedule_id);
+        const what = r ? rewardLabel(r.reward_id, r.quantity) : "the payment";
+        if (p.result === "signed")
+          add({ kinds: ["agent", "wallet"], icon: "check", tone: "on", title: `You signed ${what}`, meta: ["You", "the network executed the payment", txLink(p.transfer_tx)], amt: r ? `−${fmtNum(r.amount)} ${sym}` : "" });
+        else add({ kinds: ["agent"], icon: "x", title: `You declined ${what}`, meta: ["You", "nothing moved"] });
+        break;
+      }
+      case "agent_refused":
+        add({ kinds: ["agent"], icon: "shield", tone: "neg", title: `Refused ${rewardLabel(p.reward_id, p.quantity)}`, meta: [by, refusalText(p.code)] });
+        break;
+      case "agent_run":
+        if (!acted.has(p.run_id))
+          add({ kinds: ["agent"], icon: "spark", title: "Agent redeemed nothing", meta: [run?.model && run.model !== "none (manual)" ? `Agent · ${esc(run.model)}` : "Agent", `${Number(p.tool_calls) || 0} tool calls`] });
+        break;
+    }
+  }
+  return items;
+}
+
+function renderTimeline(sym) {
+  for (const b of $("timeline-filter").querySelectorAll("button")) b.classList.toggle("on", b.dataset.filter === timelineFilter);
+  const items = timelineItems(sym).filter((i) => timelineFilter === "all" || i.kinds.includes(timelineFilter));
+  if (!items.length) {
+    $("timeline").innerHTML = `<p class="empty">Nothing here yet.</p>`;
+    return;
+  }
+  const shown = timelineAll ? items : items.slice(0, TIMELINE_LIMIT);
+  let html = "";
+  let day = null;
+  for (const i of shown) {
+    const d = dayLabel(i.ts);
+    if (d !== day) {
+      html += `${day === null ? "" : "</ul>"}<h3 class="tl-day">${d}</h3><ul class="feed tl">`;
+      day = d;
+    }
+    const chip = i.chip ? `<span class="pill pill-${i.chip.tone}">${i.chip.text}</span>` : "";
+    html += `
+      <li class="feed-item">
+        <span class="feed-dot ${i.tone || ""}">${ICON[i.icon] || ICON.spark}</span>
+        <div class="feed-body"><div class="tl-title">${i.title}${chip}</div><div class="feed-meta">${[fmtTime(i.ts), ...i.meta].filter(Boolean).join(" · ")}</div></div>
+        <span class="feed-amt ${i.amtCls || ""}">${i.amt || ""}</span>
+      </li>`;
+  }
+  html += "</ul>";
+  if (items.length > shown.length) html += `<button type="button" class="link-btn" data-more>Show ${items.length - shown.length} earlier</button>`;
+  else if (timelineAll && items.length > TIMELINE_LIMIT) html += `<button type="button" class="link-btn" data-more>Show less</button>`;
+  $("timeline").innerHTML = html;
 }
 
 function runResultHtml(r, sym) {
-  const head = { redeemed: "Redeemed.", approval_requested: "Needs your signature.", nothing: "Nothing was spent." }[r.outcome] || "Done.";
-  const cls = r.outcome === "redeemed" ? "ok" : r.outcome === "approval_requested" ? "wait" : "";
+  const [tone, head] = { redeemed: ["ok", "Redeemed"], approval_requested: ["accent", "Needs your signature"], nothing: ["mute", "Nothing redeemed"] }[r.outcome] || ["mute", "Done"];
   const lines = (r.actions || [])
     .map((x) => {
       const what = rewardLabel(x.reward_id, x.quantity);
-      if (x.status === "redeemed") return `<div>${what} · ${fmtNum(x.amount)} ${sym} · ${txLink(x.transfer_tx)}</div>`;
-      if (x.status === "approval_requested")
-        return `<div>${what} · ${fmtNum(x.amount)} ${sym} is above ${triggerText(x.triggers)}. Nothing has moved yet.</div>`;
-      return `<div>Refused: ${what} · <span class="mono">${esc(x.code)}</span></div>`;
+      if (x.status === "redeemed") return `<li>${what} · −${fmtNum(x.amount)} ${sym} · ${txLink(x.transfer_tx)}</li>`;
+      if (x.status === "approval_requested") return `<li>${what} · ${fmtNum(x.amount)} ${sym} is waiting for your signature</li>`;
+      return `<li>${what} refused: ${refusalText(x.code)}</li>`;
     })
     .join("");
   return `
-    <div class="msg ${cls}">
-      <div><strong>${head}</strong></div>
-      ${lines}
-      ${r.finalText ? `<div class="agent-say">${esc(r.finalText)}</div>` : ""}
-      <div class="feed-meta">${esc(r.model)} · ${r.toolCalls} tool calls · ${(r.ms / 1000).toFixed(1)} s · trace sha-256 <span class="mono">${esc(String(r.traceSha256).slice(0, 12))}…</span> on the audit topic</div>
+    <div class="reply">
+      <div class="reply-head">
+        <span class="reply-avatar">${ICON.spark}</span>
+        <span class="pill pill-${tone}">${head}</span>
+        <span class="feed-meta">${esc(r.model)} · ${(r.ms / 1000).toFixed(1)} s · ${r.toolCalls} tool calls</span>
+      </div>
+      ${r.finalText ? `<p class="reply-text">${esc(r.finalText)}</p>` : ""}
+      ${lines ? `<ul class="reply-actions">${lines}</ul>` : ""}
+      <div class="feed-meta">Trace sha-256 <span class="mono">${esc(String(r.traceSha256).slice(0, 12))}…</span> recorded on the audit topic</div>
     </div>`;
 }
 
-// Runs one action with the panel locked, then re-reads the chain. The mirror node trails consensus
+// Runs one action with the screen locked, then re-reads the chain. The mirror node trails consensus
 // by a few seconds, so the state is read twice.
 async function agentAction(resultId, fn) {
   if (agentBusy) return;
@@ -657,7 +756,7 @@ async function agentAction(resultId, fn) {
     return;
   }
   agentBusy = true;
-  renderAgent();
+  renderMember();
   const el = $(resultId);
   try {
     await fn(el);
@@ -686,18 +785,27 @@ function bindAgent() {
   const sym = () => state.token.symbol;
 
   view.addEventListener("click", (e) => {
+    const filter = e.target.closest("[data-filter]");
+    if (filter) {
+      timelineFilter = filter.dataset.filter;
+      timelineAll = false;
+      renderTimeline(sym());
+      return;
+    }
+    if (e.target.closest("[data-more]")) {
+      timelineAll = !timelineAll;
+      renderTimeline(sym());
+      return;
+    }
+
     const act = e.target.closest("[data-act]");
     if (act) {
       const action = act.dataset.act;
       agentAction("delegation-result", async (el) => {
         el.innerHTML = '<div class="msg">Signing with your key and waiting for consensus…</div>';
         const r = await postJSON("/api/agent/delegation", { action });
-        const done = { granted: "Budget delegated.", paused: "Agent paused.", revoked: "Delegation revoked." }[r.action];
-        el.innerHTML = `
-          <div class="msg ok">
-            <div><strong>${done}</strong> The allowance is now ${fmtNum(r.budget)} ${sym()}.</div>
-            <div>Tx: <a href="${esc(r.hashscan)}" target="_blank" rel="noopener" class="mono">${esc(r.txId)}</a></div>
-          </div>`;
+        const done = { granted: "Budget delegated.", paused: "Agent paused.", revoked: "Budget revoked." }[r.action];
+        el.innerHTML = `<div class="msg ok"><div><strong>${done}</strong> The allowance is now ${fmtNum(r.budget)} ${sym()}. <a href="${esc(r.hashscan)}" target="_blank" rel="noopener">transaction ↗</a></div></div>`;
       });
       return;
     }
@@ -710,8 +818,8 @@ function bindAgent() {
         const r = await postJSON("/api/agent/approval", { scheduleId, decision });
         el.innerHTML =
           r.result === "declined"
-            ? '<div class="msg"><div><strong>Declined.</strong> Nothing moved. Without your signature the schedule cannot execute and it expires on its own.</div></div>'
-            : `<div class="msg ok"><div><strong>Signed.</strong> ${r.result === "already_executed" ? "The payment had already executed." : "Your signature was the missing one, so the network executed the payment."} ${r.hashscan ? `<a href="${esc(r.hashscan)}" target="_blank" rel="noopener">transaction ↗</a>` : ""}</div></div>`;
+            ? '<div class="msg"><div><strong>Declined.</strong> Nothing moved. Without your signature the payment cannot execute, and it expires on its own.</div></div>'
+            : `<div class="msg ok"><div><strong>Signed.</strong> ${r.result === "already_executed" ? "The payment had already executed." : "Yours was the missing signature, so the network executed the payment."} ${r.hashscan ? `<a href="${esc(r.hashscan)}" target="_blank" rel="noopener">transaction ↗</a>` : ""}</div></div>`;
       });
       return;
     }
@@ -719,14 +827,14 @@ function bindAgent() {
     const model = e.target.closest("[data-model]");
     if (model && !model.disabled) {
       agentModel = model.dataset.model;
-      renderAgent();
+      renderComposer();
     }
   });
 
   const form = $("agent-form");
   const box = form.querySelector("textarea");
   $("agent-suggest").addEventListener("click", (e) => {
-    if (e.target.tagName !== "BUTTON") return;
+    if (e.target.tagName !== "BUTTON" || box.disabled) return;
     box.value = e.target.textContent;
     box.focus();
   });
@@ -742,7 +850,7 @@ function bindAgent() {
     if (!instruction || agentBusy) return;
     agentRunning = live;
     agentAction("agent-result", async (el) => {
-      el.innerHTML = '<div class="msg">The agent is reading your wallet and the catalog…</div>';
+      el.innerHTML = `<div class="reply is-loading"><div class="reply-head"><span class="reply-avatar">${ICON.spark}</span><span class="feed-meta">Reading your wallet and the catalog…</span></div></div>`;
       const r = await postJSON("/api/agent/run", { instruction, model: agentModel });
       el.innerHTML = runResultHtml(r, sym());
     });
@@ -755,7 +863,7 @@ function bindAgent() {
       const next = await getJSON("/api/agent/state");
       if (agentBusy) return;
       state.agent = next;
-      renderAgent();
+      renderMember();
     } catch {
       // keep what is on screen
     }
