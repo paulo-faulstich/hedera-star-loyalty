@@ -211,11 +211,15 @@ function eventStats() {
     .map((p) => memberMovement(p, requests))
     .filter((mv) => mv?.dir === "out")
     .reduce((s, mv) => s + mv.amt, 0);
+  // Share of the member's STAR already spent with the brand (directly or by their agent). Measured
+  // against what they hold plus what they spent, because the opening balance was not a reward event.
+  const held = Number(tokenBalanceOf(state.accounts.customer)) || 0;
   return {
     count: rewards.length,
     rewarded,
     redeemed,
-    redemptionRate: rewarded ? redeemed / rewarded : 0,
+    held,
+    redemptionRate: redeemed + held ? redeemed / (redeemed + held) : 0,
   };
 }
 
@@ -241,6 +245,10 @@ function balanceSeries() {
     } else bal -= mv.amt;
     points.push({ bal, label: mv.kind });
   }
+  // The topic starts after the member's opening balance, so anchor the series to the balance the
+  // mirror node reports now.
+  const shift = (Number(tokenBalanceOf(state.accounts.customer)) || 0) - bal;
+  for (const p of points) p.bal += shift;
   return points;
 }
 
@@ -365,7 +373,7 @@ function renderBrand() {
     <div class="card kpi kpi-ring">
       <div>
         <div class="kpi-label">Redemption rate</div>
-        <div class="kpi-hint">${fmtNum(s.redeemed)} of ${fmtNum(s.rewarded)} ${sym} redeemed</div>
+        <div class="kpi-hint">${fmtNum(s.redeemed)} of ${fmtNum(s.redeemed + s.held)} ${sym} spent with the brand</div>
       </div>
       ${dial(s.redemptionRate, `${Math.round(s.redemptionRate * 100)}<small>%</small>`, "")}
     </div>`;

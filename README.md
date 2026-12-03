@@ -11,9 +11,9 @@ logged to a consensus-timestamped topic, and a dashboard to run it live.
 
 ![Brand console: royalty earned, rewards issued, treasury balance and the member balance rebuilt from the HCS audit log](docs/screenshots/brand.png)
 
-Walkthrough of the interface, recorded on a snapshot of the real testnet state (27 Nov 2026):
-
-https://github.com/user-attachments/assets/8d044442-5a73-40d0-80dd-fa2393e3c168
+Walkthrough in two parts, the token and then the member agent
+([video, 3 min](docs/media/walkthrough.mp4)). Filmed on a replay of the real testnet state of 2 December 2026:
+the balances, transactions, ids and agent replies on screen are the ones on the topic, the mirror node and the run traces.
 
 ## The problem
 
@@ -94,6 +94,11 @@ npm run agent:delegate -- grant 100              # member grants the budget (pau
 npm run agent:run -- --model claude "Get me a coffee of the day"
 npm run agent:approve -- <schedule_id>           # member signs a request above the limit
 ```
+
+![Member view: a payment the agent asked the member to sign because it is above the per-request limit, the request box, the wallet and the agent's budget](docs/screenshots/member.png)
+
+The second part of the [walkthrough video](docs/media/walkthrough.mp4) shows the agent: a redemption inside the limits,
+a payment above them that only the member's signature executes, pause and resume.
 
 The same flow runs from the dashboard's **Member** view (`npm run web`): the delegated budget and the three
 limits, pause, resume and revoke, a request box for the agent (Claude by default, the local Qwen as the
