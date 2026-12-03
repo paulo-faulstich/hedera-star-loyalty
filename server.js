@@ -2,7 +2,7 @@ import express from "express";
 import {
   TransferTransaction,
   TopicMessageSubmitTransaction,
-  AccountBalanceQuery,
+  MirrorNodeTokenBalanceQuery,
 } from "@hiero-ledger/sdk";
 import { buildClient, loadKey } from "./lib/client.js";
 import { hashscan } from "./lib/hashscan.js";
@@ -46,15 +46,13 @@ function feeArray(record) {
   }));
 }
 
+// Mirror node read: returns 0 when the account does not hold the token. It trails consensus by a few seconds.
 async function getTokenBalance(accountId) {
-  const q = await new AccountBalanceQuery()
+  const { balance } = await new MirrorNodeTokenBalanceQuery()
     .setAccountId(accountId)
+    .setTokenId(cfg.tokenId)
     .execute(client);
-  const tokens = q.tokens?._map || new Map();
-  for (const [tokenId, balance] of tokens.entries()) {
-    if (tokenId.toString() === cfg.tokenId) return BigInt(balance.toString());
-  }
-  return 0n;
+  return BigInt(balance.toString());
 }
 
 async function topupOperatorIfNeeded(targetUnits) {
