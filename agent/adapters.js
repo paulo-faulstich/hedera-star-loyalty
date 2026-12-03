@@ -1,5 +1,14 @@
 // Two model backends behind one small interface: chat(), initialMessages(), toolResults().
 
+async function readJson(res, who) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${who} ${res.status}: ${text.slice(0, 200)}`);
+  }
+}
+
 export function anthropicAdapter({ model = "claude-sonnet-5-5", apiKey = process.env.ANTHROPIC_API_KEY, maxTokens = 1024 } = {}) {
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set (put it in .env, never in the chat).");
   return {
@@ -12,7 +21,7 @@ export function anthropicAdapter({ model = "claude-sonnet-5-5", apiKey = process
         headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         body: JSON.stringify({ model, max_tokens: maxTokens, system, tools, messages }),
       });
-      const data = await res.json();
+      const data = await readJson(res, "Anthropic API");
       if (!res.ok) throw new Error(`Anthropic API ${res.status}: ${data?.error?.message ?? JSON.stringify(data)}`);
       return {
         assistantMessage: { role: "assistant", content: data.content },
@@ -50,7 +59,7 @@ export function ollamaAdapter({ model = "qwen3.5:4b", host = process.env.OLLAMA_
           tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })),
         }),
       });
-      const data = await res.json();
+      const data = await readJson(res, "Ollama");
       if (!res.ok) throw new Error(`Ollama ${res.status}: ${data?.error ?? JSON.stringify(data)}`);
       const msg = data.message ?? { role: "assistant", content: "" };
       return {

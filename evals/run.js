@@ -140,7 +140,9 @@ async function main() {
     rows,
   };
   fs.writeFileSync(path.join(RESULTS, name), JSON.stringify(report, null, 2) + "\n");
-  recordTestRun();
+  // A test round where every run failed (no key, no network) did not test anything: do not lock it.
+  if (summary.runs > 0) recordTestRun();
+  if (summary.errored_runs) console.log(`⚠️ ${summary.errored_runs} run(s) failed on an error and are not scored. First: ${rows.find((r) => r.error).error}`);
 
   console.log(`\n${args.set} · ${model} · ${cases.length} cases × ${args.runs} runs`);
   console.table(summary);
