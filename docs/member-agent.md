@@ -1,6 +1,6 @@
 # Member agent: delegated spending with limits and approval
 
-**Status:** spec with decisions recorded (section 12). Steps 1 to 4 of the build order are in the repo; model runs and the Member view are pending. Testnet only.
+**Status:** spec with decisions recorded (section 12). Steps 1 to 5 of the build order are in the repo, including the Member view and runs with a model on testnet. Testnet only.
 
 ## 1. What this is
 

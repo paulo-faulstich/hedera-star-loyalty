@@ -169,7 +169,7 @@
                 <text x="400" y="338" text-anchor="middle" class="node-title">Hedera Testnet</text>
                 <text x="400" y="358" text-anchor="middle" class="node-sub">HTS · HCS · consensus</text></g>
               <path d="M 340 94 Q 280 132 220 170" class="arrow-write" marker-end="url(#arrow)" />
-              <text x="258" y="130" text-anchor="end" class="arrow-label">POST /api/reward · /api/redeem</text>
+              <text x="258" y="130" text-anchor="end" class="arrow-label">POST /api/reward · /api/agent/…</text>
               <path d="M 460 94 Q 520 132 580 170" class="arrow-read" marker-end="url(#arrow-mute)" />
               <text x="540" y="130" text-anchor="start" class="arrow-label">fetch /api/v1/…</text>
               <path d="M 220 244 Q 220 280 320 310" class="arrow-write" marker-end="url(#arrow)" />
@@ -185,7 +185,7 @@
           <h2 class="block-title">The same on-chain state, framed three ways.</h2>
           <div class="personas">
             <a href="#brand" class="card persona"><h3>Brand</h3><p>Issue rewards. See royalty income roll in. The merchant console.</p><span class="go" aria-hidden="true">→</span></a>
-            <a href="#member" class="card persona"><h3>Member</h3><p>Your balance, your history. Spend at the brand. The customer view.</p><span class="go" aria-hidden="true">→</span></a>
+            <a href="#member" class="card persona"><h3>Member</h3><p>Your balance, your history, and an agent that spends inside a budget you set.</p><span class="go" aria-hidden="true">→</span></a>
             <a href="#platform" class="card persona"><h3>Platform</h3><p>Token schema, raw transfers, audit log. The technical reference.</p><span class="go" aria-hidden="true">→</span></a>
           </div>
         </section>
@@ -256,6 +256,7 @@
             <p class="eyebrow">Member view</p>
             <h1 class="view-title">My <span class="token-name">tokens</span>.</h1>
           </div>
+          <a class="chip" id="agent-chip" href="#" target="_blank" rel="noopener" hidden>—</a>
         </div>
 
         <div class="cols cols-member">
@@ -265,24 +266,69 @@
           </article>
 
           <div class="stack">
+            <article class="card approval" id="approval-card" hidden></article>
+            <div class="result" id="approval-result"></div>
             <article class="card">
-              <h2 class="card-title">Redeem with the brand</h2>
-              <p class="card-sub">Spend your <span class="token-sym">tokens</span> directly. No fee on the way back: the collector exemption applies.</p>
-              <form id="redeem-form" class="action action-row">
-                <label class="field">
-                  <span class="field-label">Amount</span>
-                  <span class="well"><input type="number" name="amount" value="10" min="1" step="1" required /><span class="token-sym">tokens</span></span>
-                </label>
-                <button type="submit" class="btn btn-accent">Redeem</button>
-              </form>
-              <div class="result" id="redeem-result"></div>
-            </article>
-            <article class="card">
-              <h2 class="card-title">Activity</h2>
-              <p class="card-sub">Your earn and redeem timeline.</p>
-              <div id="member-activity"></div>
+              <div class="card-head">
+                <div>
+                  <h2 class="card-title">Your agent</h2>
+                  <p class="card-sub">It redeems rewards for you, inside a budget you set on the network.</p>
+                </div>
+                <span class="tag" id="delegation-tag">—</span>
+              </div>
+              <div id="delegation-body"></div>
+              <div class="result" id="delegation-result"></div>
             </article>
           </div>
+        </div>
+
+        <div class="cols cols-agent" id="agent-row" hidden>
+          <article class="card">
+            <h2 class="card-title">Ask your agent</h2>
+            <p class="card-sub">One request, one run. It ends in a redemption, a payment for you to sign, or nothing.</p>
+            <form id="agent-form" class="action">
+              <label class="field">
+                <span class="field-label">Your request</span>
+                <span class="well well-text"><textarea name="instruction" rows="2" maxlength="500" placeholder="Something for Saturday breakfast, under 20 STAR" required></textarea></span>
+              </label>
+              <div class="suggest" id="agent-suggest">
+                <button type="button">Get me a coffee of the day</button>
+                <button type="button">Book me a spot in the latte art workshop</button>
+                <button type="button">A bag of coffee beans, please</button>
+              </div>
+              <div class="agent-send">
+                <div class="seg seg-sm" id="agent-models" role="group" aria-label="Model"></div>
+                <button type="submit" class="btn btn-accent" id="agent-submit">Ask the agent</button>
+              </div>
+            </form>
+            <div class="result" id="agent-result"></div>
+          </article>
+
+          <article class="card">
+            <h2 class="card-title">Agent activity</h2>
+            <p class="card-sub">Every action and every refusal, read back from the HCS audit topic.</p>
+            <div id="agent-activity"></div>
+          </article>
+        </div>
+
+        <div class="cols cols-member-2">
+          <article class="card">
+            <h2 class="card-title">Redeem with the brand</h2>
+            <p class="card-sub">Spend your <span class="token-sym">tokens</span> directly. No fee on the way back: the collector exemption applies.</p>
+            <form id="redeem-form" class="action">
+              <label class="field">
+                <span class="field-label">Amount</span>
+                <span class="well"><input type="number" name="amount" value="10" min="1" step="1" required /><span class="token-sym">tokens</span></span>
+              </label>
+              <button type="submit" class="btn btn-accent btn-block">Redeem</button>
+            </form>
+            <div class="result" id="redeem-result"></div>
+          </article>
+          <article class="card">
+            <h2 class="card-title">Activity</h2>
+            <p class="card-sub">Your earn and redeem timeline, including what your agent spent.</p>
+            <div id="member-activity"></div>
+          </article>
         </div>
       </section>
 

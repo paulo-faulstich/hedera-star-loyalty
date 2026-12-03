@@ -265,6 +265,45 @@ main { max-width: 1200px; margin: 0 auto; padding: 44px 32px 40px; }
 .device-note { text-align: center; font-size: 14.5px; color: var(--ink-2); }
 .device-note .mono { font-size: 12.5px; color: var(--mute); }
 
+/* ---------- member agent ---------- */
+.cols-agent { grid-template-columns: 1.1fr 0.9fr; align-items: start; }
+.cols-member-2 { grid-template-columns: 0.8fr 1.2fr; align-items: start; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.card-head .tag { flex: none; margin-top: 2px; }
+.budget { margin-top: 24px; }
+.budget-top { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; color: var(--ink-2); font-size: 15px; }
+.budget-top strong { font-size: 36px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.1; color: var(--accent); margin-right: 4px; }
+.budget.is-off .budget-top strong { color: var(--ink); font-size: 26px; }
+.limits { margin-top: 24px; }
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 24px; }
+.btn-sm { padding: 12px 24px; font-size: 15px; }
+.well-text { align-items: stretch; }
+.field textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font: 400 18px/1.5 var(--font); }
+.field textarea::placeholder { color: var(--mute); }
+.suggest { display: flex; flex-wrap: wrap; gap: 10px; }
+.suggest button { padding: 8px 16px; border: 0; border-radius: 999px; background: var(--bg); color: var(--ink-2); font: 400 14px var(--font); cursor: pointer; box-shadow: var(--raise-sm); }
+.suggest button:hover { color: var(--accent); }
+.suggest button:active { box-shadow: var(--press-sm); }
+.agent-send { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.seg-sm { padding: 5px; }
+.seg-sm button { padding: 8px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); font: 400 14px var(--font); cursor: pointer; }
+.seg-sm button.on { color: var(--accent); font-weight: 500; background: var(--bg); box-shadow: var(--raise-sm); }
+.seg-sm button:disabled { color: var(--mute); opacity: 0.6; cursor: not-allowed; }
+.approval { box-shadow: var(--raise), 0 0 0 2px rgba(111, 82, 245, 0.4); }
+.approval .eyebrow { margin-bottom: 6px; color: var(--accent); }
+.approval .eyebrow::after { display: none; }
+.approval-amt { font-size: 36px; font-weight: 300; letter-spacing: -0.03em; line-height: 1.1; color: var(--accent); white-space: nowrap; }
+.approval-amt span { font-size: 14px; font-weight: 500; letter-spacing: 0.02em; color: var(--mute); }
+.approval .card-sub { margin-top: 12px; }
+.msg.wait strong:first-child { color: var(--accent); }
+.agent-say { margin: 8px 0; padding-left: 14px; border-left: 3px solid var(--a1); color: var(--ink); font-size: 15px; line-height: 1.6; }
+.feed-meta a { color: var(--accent); }
+.feed-dot.tone { color: var(--accent); }
+.feed-dot.neg { color: var(--neg); }
+.feed-amt.soft { font-size: 13px; font-weight: 400; color: var(--mute); }
+.feed-more { margin-top: 14px; font-size: 13.5px; color: var(--mute); }
+.feed-more a { color: var(--accent); }
+
 /* ---------- platform ---------- */
 .spec { display: grid; grid-template-columns: auto 1fr; margin: 18px 0 0; }
 .spec dt { padding-right: 28px !important; }
@@ -295,7 +334,7 @@ footer strong { color: var(--ink-2); font-weight: 500; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1020px) {
-  .hero, .cols-brand, .cols-brand-2, .cols-member, .cols-platform { grid-template-columns: 1fr; }
+  .hero, .cols-brand, .cols-brand-2, .cols-member, .cols-agent, .cols-member-2, .cols-platform { grid-template-columns: 1fr; }
   .hero-title { font-size: 60px; }
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .steps { grid-template-columns: repeat(2, 1fr); }
@@ -314,6 +353,8 @@ footer strong { color: var(--ink-2); font-weight: 500; }
   .view-head { flex-direction: column; align-items: flex-start; }
   .kpis, .steps { grid-template-columns: 1fr; }
   .hero-ctas, .action-row { grid-template-columns: 1fr; flex-direction: column; }
+  .budget-top { flex-direction: column; gap: 4px; }
+  .seg-sm { grid-column: auto; order: 0; }
   .device { padding: 30px 20px; border-radius: 40px; }
   .device .dial, .member-device .dial { --dial: 220px; }
   .card { padding: 22px; }

@@ -87,13 +87,20 @@ became [schedule 0.0.11704638](https://hashscan.io/testnet/schedule/0.0.11704638
 member signed.
 
 ```bash
-npm test                                         # 68 unit tests, including every eval answer replayed through the gate
+npm test                                         # 69 unit tests, including every eval answer replayed through the gate
 npm run eval -- --set dev --agent rules          # baselines: nothing, rules. Models: claude (ANTHROPIC_API_KEY), qwen (Ollama)
 npm run agent:create && npm run agent:prove      # agent account, then the three network refusals
 npm run agent:delegate -- grant 100              # member grants the budget (pause, resume N, revoke)
 npm run agent:run -- --model claude "Get me a coffee of the day"
 npm run agent:approve -- <schedule_id>           # member signs a request above the limit
 ```
+
+The same flow runs from the dashboard's **Member** view (`npm run web`): the delegated budget and the three
+limits, pause, resume and revoke, a request box for the agent (Claude by default, the local Qwen as the
+alternative), an inbox for the payment that needs the member's signature, and the agent's activity read back
+from the HCS topic. The view calls the same code as the scripts (`agent/member.js`, `agent/run.js`). The
+server decides the amounts and signs only the approval that is pending on the audit topic, never a schedule
+id that arrives in a request.
 
 ## Product thinking behind it
 
@@ -175,6 +182,7 @@ Open `http://localhost:7373`. The dashboard has four views (Home, Brand, Member,
 - **Reward customer** — operator → customer transfer. The 1% fractional fee is assessed and routed to merchant (neither party is exempt). Topup from merchant happens automatically if the operator pool is empty.
 - **Customer redeems** — customer → merchant transfer. **No fee is assessed**: merchant is both treasury and fee collector, so the receiver-side exemption applies. This is the counterpart that demonstrates the exemption rule.
 - Each action also submits a structured JSON event to the HCS topic, so the audit log updates live.
+- **Member agent** — in the Member view: delegate a budget, pause or revoke it, send the agent a request and sign or decline what it asks approval for. Needs `npm run agent:create` once, and `ANTHROPIC_API_KEY` in `.env` for Claude.
 
 The view below the actions pulls from the public **Hedera Mirror Node REST API**:
 
@@ -217,7 +225,7 @@ Architecture: the browser has no private keys. It only POSTs amounts to the loca
 ├── test/                      # unit tests (node --test)
 ├── docs/                      # member agent design and results
 │
-├── server.js                  # Node/Express: serves web/ and exposes /api/reward and /api/redeem
+├── server.js                  # Node/Express: serves web/ and exposes /api/reward, /api/redeem and /api/agent/*
 │
 └── web/                       # interactive dashboard; reads from mirror node, writes via /api
     ├── index.html
