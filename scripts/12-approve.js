@@ -24,7 +24,17 @@ async function main() {
     .freezeWith(ledger.platform)
     .sign(loadKey("CUSTOMER_KEY"));
   const resp = await tx.execute(ledger.platform);
-  const receipt = await resp.getReceipt(ledger.platform);
+  let receipt;
+  try {
+    receipt = await resp.getReceipt(ledger.platform);
+  } catch (err) {
+    // Signing twice is harmless: the network executes a schedule once.
+    if (err.status?.toString() === "SCHEDULE_ALREADY_EXECUTED") {
+      console.log(`✅ ${scheduleId} was already signed and executed. Nothing to do.`);
+      return;
+    }
+    throw err;
+  }
   const transferTx = receipt.scheduledTransactionId?.toString() ?? null;
 
   await ledger.audit({ event: "agent_approval_resolved", schedule_id: scheduleId, result: "signed", transfer_tx: transferTx });
