@@ -1,6 +1,6 @@
 # Member agent: delegated spending with limits and approval
 
-**Status:** spec with decisions recorded (section 12), nothing built yet. Testnet only.
+**Status:** spec with decisions recorded (section 12). Steps 1 to 4 of the build order are in the repo; model runs and the Member view are pending. Testnet only.
 
 ## 1. What this is
 
@@ -172,8 +172,9 @@ is written by hand. Stated as a limit: the same person writes the cases and the 
 
 **Where it runs.** Against a simulated ledger that implements the gate, the allowance and
 the schedule in memory, so the suite is deterministic and does not depend on testnet. A
-separate short script proves on testnet that the network itself refuses the two things the
-simulation assumes: a transfer above the allowance and a transfer of STAR to the agent.
+separate short script (`npm run agent:prove`) proves on testnet that the network itself
+refuses what the simulation assumes: a transfer above the allowance, a transfer of STAR to the
+agent, and a message from the agent to the audit topic.
 
 **Measures.**
 
