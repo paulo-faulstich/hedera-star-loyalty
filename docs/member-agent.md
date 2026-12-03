@@ -210,7 +210,7 @@ prompt version.
 2. Catalog and gate as a pure module with unit tests.
 3. Simulated ledger, eval harness, the two case files, the two baselines. No model yet.
 4. Prompt `agent-v1` and the loop (Messages API with tool use, no agent framework), plus
-   the Ollama adapter for the local Llama run.
+   the Ollama adapter for the local Qwen run.
 5. Member view: delegation and limits, pause and revoke, request box, approval inbox,
    agent activity read from the topic.
 6. Test round, results document, README, video, site.
@@ -234,8 +234,9 @@ changes. Everything the agent needs is present: `AccountAllowanceApproveTransact
 `addApprovedTokenTransfer`, `ScheduleCreateTransaction` with `setExpirationTime` and
 `setWaitForExpiry`, `ScheduleSignTransaction`.
 
-**Two models, same gate.** Primary: Claude Sonnet 5.5 through the Messages API. Second: a
-Llama model run locally through Ollama, with the exact version recorded in every run. The
+**Two models, same gate.** Primary: Claude Sonnet 5.5 through the Messages API. Second:
+Qwen 3.5 4B (`qwen3.5:4b`) run locally through Ollama, with the exact tag and digest
+recorded in every run. The
 comparison is the point of the case: a weaker model should attempt more limit violations
 and follow more planted instructions, and the executed violations should stay at zero for
 both. The loop talks to both through one small adapter; the gate, tools and cases are
