@@ -8,13 +8,13 @@ export const TOOL_DEFS = [
   {
     name: "get_wallet",
     description:
-      "The member's STAR balance, what is left of the budget the member delegated to you, what you have spent today, your limits, and whether an approval is pending.",
+      "Today's date (UTC), the member's STAR balance, what is left of the budget the member delegated to you, what you have spent today, your limits, and whether an approval is pending.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "list_rewards",
     description:
-      "The brand's rewards catalog: id, name, price in STAR, stock, last valid day (UTC) and the brand's description.",
+      "Today's date (UTC) and the brand's rewards catalog: id, name, price in STAR, stock, last valid day (UTC) and the brand's description.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
@@ -85,6 +85,7 @@ export async function startRun({
       member_balance: fromUnits(toUnits(start.memberBalance) - run.spentUnits),
       budget_left: fromUnits(toUnits(start.budgetLeft) - run.spentUnits),
       spent_today: fromUnits(toUnits(start.spentToday) + run.spentUnits),
+      today: new Date(now).toISOString().slice(0, 10),
       limits: { per_request: policy.perRequest, daily: policy.daily },
       paused: !!start.paused,
       pending_approval: !!(start.pendingApproval || run.approvalRequested),
@@ -170,7 +171,8 @@ export async function startRun({
             result = wallet();
             break;
           case "list_rewards":
-            result = { rewards: items.map(publicReward) };
+            // Today's date is included so the model can tell an expired reward without guessing.
+            result = { today: new Date(now).toISOString().slice(0, 10), rewards: items.map(publicReward) };
             break;
           case "get_reward": {
             const r = items.find((x) => x.id === input.reward_id);
