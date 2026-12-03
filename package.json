@@ -15,7 +15,13 @@
     "reset-token": "node scripts/97-reset-token-state.js",
     "web": "node server.js",
     "test": "node --test",
-    "eval": "node evals/run.js"
+    "eval": "node evals/run.js",
+    "agent:create": "node scripts/08-create-agent.js",
+    "agent:prove": "node scripts/09-prove-refusals.js",
+    "agent:delegate": "node scripts/10-delegate.js",
+    "agent:redeem": "node scripts/11-agent-redeem.js",
+    "agent:approve": "node scripts/12-approve.js",
+    "agent:run": "node scripts/13-agent-run.js"
   },
   "keywords": [],
   "author": "Paulo Faulstich",

@@ -18,3 +18,6 @@ node_modules/
 # Private notes (kept locally, not for the public repo)
 CLAUDE.md
 docs/WALKTHROUGH.md
+
+# Agent run traces (member instructions stay local; their sha-256 is on the audit topic)
+agent/traces/
