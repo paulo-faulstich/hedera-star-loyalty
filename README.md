@@ -15,7 +15,7 @@ Walkthrough in two parts, the token and then the member agent
 ([video, 3 min](docs/media/walkthrough.mp4)). Filmed on a replay of the real testnet state of 2 December 2026:
 the balances, transactions, ids and agent replies on screen are the ones on the topic, the mirror node and the run traces.
 
-https://github.com/user-attachments/assets/9726b04f-726f-4d72-9c49-3370a8305de3
+https://github.com/user-attachments/assets/1cb175c8-ccd7-4bb0-9d7b-0d6c7c044f7c
 
 ## The problem
 
