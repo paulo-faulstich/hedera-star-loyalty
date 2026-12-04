@@ -21,3 +21,6 @@ docs/WALKTHROUGH.md
 
 # Agent run traces (member instructions stay local; their sha-256 is on the audit topic)
 agent/traces/
+
+# How the walkthrough video is made: scripts, card texts and the raw recording
+video/
